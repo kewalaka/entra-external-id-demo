@@ -4,6 +4,8 @@ This is a .NET Framework 4.8 Web API and a page on the same site. Google signs t
 
 Users and refresh tokens are stored in memory. A restart clears them. Build the project in Visual Studio on Windows, or on a Windows build agent.
 
+The `external-id` branch is the next step. It adds email sign-in with Entra External ID. That branch still returns the API token in the URL fragment.
+
 ## Issued tokens
 
 The API returns its own access token and refresh token in the URL fragment. The page stores both in `sessionStorage` and sends the access token as `Authorization: Bearer`. This is not a recommended design pattern.
@@ -28,11 +30,11 @@ The folder profile writes `artifacts\site`.
 Pull requests build the site. A push to `main` continues with three steps.
 
 1. `az stack-whatif group create` runs, and the pipeline publishes the JSON.
-2. The `portal-foundation` environment must approve the run. `az stack group create` then updates the deployment stack. The stack detaches unmanaged resources. Deny mode is `none`, so the site package can still be deployed.
+2. The `portal-foundation` environment must approve the run. `az stack group create` then updates the deployment stack. The stack detaches unmanaged resources. Deny mode is `none`. The site package can still be deployed.
 3. The same environment must approve the run again. The pipeline zip-deploys the site.
 
 In Azure DevOps, add an Approval check to that environment. The service connection is `portal-foundation`. Secret variables are `googleClientId` and `googleClientSecret`.
 
 In GitHub, add required reviewers to the `portal-foundation` environment. The workflow signs in with OpenID Connect. Secrets are `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET`.
 
-`infra/main.bicepparam` reads `APP_NAME`, `LOCATION`, `SKU_NAME`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET`. Create the resource group before the first run, and set `appName` or `APP_NAME` to a unique site name.
+`infra/main.bicepparam` reads `APP_NAME`, `LOCATION`, `SKU_NAME`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET`. Create the resource group before the first run. Set `appName` or `APP_NAME` to a unique site name.
