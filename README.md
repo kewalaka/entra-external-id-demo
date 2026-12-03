@@ -6,7 +6,7 @@ Users and refresh tokens are stored in memory. A restart clears them. Build the 
 
 ## Issued tokens
 
-The API returns its own access token and refresh token in the URL fragment. The page stores both in `sessionStorage` and sends the access token as `Authorization: Bearer`. This intentionally illustrates an issue, not a recommended design approach.
+The API returns its own access token and refresh token in the URL fragment. The page stores both in `sessionStorage`. The page sends the access token as `Authorization: Bearer`. This intentionally illustrates an issue, not a recommended design approach. [docs/issued-tokens.md](docs/issued-tokens.md) describes the risks.
 
 ## Run
 
