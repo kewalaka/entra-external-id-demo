@@ -1,0 +1,11 @@
+bin/
+obj/
+packages/
+artifacts/
+.vs/
+*.user
+*.suo
+.idea/
+appsettings.local.json
+infra/main.parameters.json
+.nupkg-check/
