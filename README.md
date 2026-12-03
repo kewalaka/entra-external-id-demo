@@ -1,4 +1,4 @@
-# Portal foundation
+# External ID using .Net 4.8
 
 This is a .NET Framework 4.8 Web API and a page on the same site. Google signs the user in through OWIN.
 
