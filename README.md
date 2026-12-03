@@ -4,11 +4,13 @@ This is a .NET Framework 4.8 Web API and a page on the same site. Google signs t
 
 Users and refresh tokens are stored in memory. A restart clears them. Build the project in Visual Studio on Windows, or on a Windows build agent.
 
-The `external-id` branch is the next step. It adds email sign-in with Entra External ID. That branch still returns the API token in the URL fragment.
+The `external-id` branch is the next step. It adds email sign-in with Entra External ID. 
 
 ## Issued tokens
 
 The API returns its own access token and refresh token in the URL fragment. The page stores both in `sessionStorage` and sends the access token as `Authorization: Bearer`. This is not a recommended design pattern.
+
+The `external-id` branch still returns the API token in the URL fragment.
 
 ## Run
 
