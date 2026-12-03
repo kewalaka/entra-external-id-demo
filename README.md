@@ -8,7 +8,7 @@ The `external-id` branch is the next step. It adds email sign-in with Entra Exte
 
 ## Issued tokens
 
-The API returns its own access token and refresh token in the URL fragment. The page stores both in `sessionStorage` and sends the access token as `Authorization: Bearer`. This is not a recommended design pattern.
+The API returns its own access token and refresh token in the URL fragment. The page stores both in `sessionStorage`. The page sends the access token as `Authorization: Bearer`. This is not a recommended design pattern. [docs/issued-tokens.md](docs/issued-tokens.md) describes the risks.
 
 The `external-id` branch still returns the API token in the URL fragment.
 
