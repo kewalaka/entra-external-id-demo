@@ -1,0 +1,131 @@
+name: Portal
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  RESOURCE_GROUP: rg-portal-foundation
+  APP_NAME: portal-foundation-change-me
+  LOCATION: australiaeast
+  STACK_NAME: portal-foundation
+  SKU_NAME: B1
+
+jobs:
+  build:
+    name: Publish site
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: nuget/setup-nuget@v2
+      - uses: microsoft/setup-msbuild@v2
+      - name: Restore packages
+        run: nuget restore Portal.sln
+      - name: Build and publish
+        run: msbuild src/Portal/Portal.csproj /p:Configuration=Release /p:DeployOnBuild=true /p:PublishProfile=Folder /p:PublishUrl=${{ github.workspace }}\artifacts\site /p:VisualStudioVersion=17.0
+      - name: Zip site
+        run: Compress-Archive -Path artifacts\site\* -DestinationPath site.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: site.zip
+
+  what-if:
+    name: Stack what-if
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Preview the deployment stack
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GOOGLE_CLIENT_ID}" ] || [ -z "${GOOGLE_CLIENT_SECRET}" ]; then
+            echo "Set secrets GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET."
+            exit 1
+          fi
+          subscription=$(az account show --query id --output tsv)
+          stack_id="/subscriptions/${subscription}/resourceGroups/${RESOURCE_GROUP}/providers/Microsoft.Resources/deploymentStacks/${STACK_NAME}"
+          az stack-whatif group create \
+            --name "pf-${GITHUB_RUN_ID}" \
+            --resource-group "${RESOURCE_GROUP}" \
+            --stack-id "${stack_id}" \
+            --template-file infra/main.bicep \
+            --parameters infra/main.bicepparam \
+            --action-on-unmanage detachAll \
+            --deny-settings-mode none \
+            --retention-interval PT3H \
+            --output json \
+            > stack-what-if.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stack-what-if
+          path: stack-what-if.json
+
+  deploy-stack:
+    name: Deploy deployment stack
+    needs: what-if
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: portal-foundation
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Create or update the deployment stack
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        run: |
+          set -euo pipefail
+          az stack group create \
+            --name "${STACK_NAME}" \
+            --resource-group "${RESOURCE_GROUP}" \
+            --template-file infra/main.bicep \
+            --parameters infra/main.bicepparam \
+            --action-on-unmanage detachAll \
+            --deny-settings-mode none \
+            --description "Portal foundation" \
+            --yes
+
+  deploy-site:
+    name: Deploy site package
+    needs: deploy-stack
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: portal-foundation
+    steps:
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: site
+      - name: Zip deploy
+        run: |
+          set -euo pipefail
+          az webapp deploy \
+            --resource-group "${RESOURCE_GROUP}" \
+            --name "${APP_NAME}" \
+            --src-path site/site.zip \
+            --type zip

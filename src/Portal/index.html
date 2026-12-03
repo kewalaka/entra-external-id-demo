@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Portal</title>
+  <link rel="stylesheet" href="/Content/app.css" />
+</head>
+<body>
+  <div id="signin" class="signin hidden">
+    <form class="card" onsubmit="return false">
+      <p class="eyebrow">Sign in</p>
+      <h1>Portal</h1>
+      <p class="lede">Use an external account. The API issues the session token the rest of the app calls with.</p>
+      <div id="providers"></div>
+      <p id="signin-error" class="error" role="alert"></p>
+    </form>
+  </div>
+
+  <div id="shell" class="shell hidden">
+    <header class="top">
+      <strong>Portal</strong>
+      <span id="who"></span>
+      <button type="button" id="signout">Sign out</button>
+    </header>
+    <aside>
+      <a href="#/home" class="active">Home</a>
+    </aside>
+    <main>
+      <h2>Signed in</h2>
+      <dl id="profile"></dl>
+    </main>
+  </div>
+
+  <script src="/Scripts/app.js"></script>
+</body>
+</html>

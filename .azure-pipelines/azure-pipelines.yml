@@ -1,0 +1,178 @@
+trigger:
+  branches:
+    include:
+      - main
+
+pr:
+  branches:
+    include:
+      - main
+
+parameters:
+  - name: azureServiceConnection
+    displayName: Azure service connection
+    type: string
+    default: portal-foundation
+  - name: environmentName
+    displayName: Environment that gates infrastructure and the app
+    type: string
+    default: portal-foundation
+
+variables:
+  resourceGroup: rg-portal-foundation
+  appName: portal-foundation-change-me
+  location: australiaeast
+  stackName: portal-foundation
+  skuName: B1
+  buildConfiguration: Release
+
+stages:
+  - stage: Build
+    displayName: Build
+    jobs:
+      - job: App
+        displayName: Publish site
+        pool:
+          vmImage: windows-latest
+        steps:
+          - task: NuGetToolInstaller@1
+            displayName: Install NuGet
+          - task: NuGetCommand@2
+            displayName: Restore packages
+            inputs:
+              command: restore
+              restoreSolution: Portal.sln
+          - task: VSBuild@1
+            displayName: Build and publish
+            inputs:
+              solution: src/Portal/Portal.csproj
+              vsVersion: '17.0'
+              platform: Any CPU
+              configuration: $(buildConfiguration)
+              msbuildArgs: /p:DeployOnBuild=true /p:PublishProfile=Folder /p:PublishUrl=$(Build.SourcesDirectory)\artifacts\site /p:VisualStudioVersion=17.0
+          - task: ArchiveFiles@2
+            displayName: Zip site
+            inputs:
+              rootFolderOrFile: $(Build.SourcesDirectory)/artifacts/site
+              includeRootFolder: false
+              archiveType: zip
+              archiveFile: $(Build.ArtifactStagingDirectory)/site.zip
+          - task: PublishPipelineArtifact@1
+            displayName: Publish site artifact
+            inputs:
+              targetPath: $(Build.ArtifactStagingDirectory)/site.zip
+              artifact: site
+
+  - stage: Infrastructure
+    displayName: Infrastructure
+    dependsOn: Build
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - job: WhatIf
+        displayName: Stack what-if
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          - checkout: self
+          - task: AzureCLI@2
+            displayName: Preview the deployment stack
+            env:
+              APP_NAME: $(appName)
+              LOCATION: $(location)
+              SKU_NAME: $(skuName)
+              GOOGLE_CLIENT_ID: $(googleClientId)
+              GOOGLE_CLIENT_SECRET: $(googleClientSecret)
+            inputs:
+              azureSubscription: ${{ parameters.azureServiceConnection }}
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                set -euo pipefail
+                if [ -z "${GOOGLE_CLIENT_ID}" ] || [ -z "${GOOGLE_CLIENT_SECRET}" ]; then
+                  echo "Set secret pipeline variables googleClientId and googleClientSecret."
+                  exit 1
+                fi
+                subscription=$(az account show --query id --output tsv)
+                stack_id="/subscriptions/${subscription}/resourceGroups/$(resourceGroup)/providers/Microsoft.Resources/deploymentStacks/$(stackName)"
+                mkdir -p "$(Build.ArtifactStagingDirectory)"
+                az stack-whatif group create \
+                  --name "pf-$(Build.BuildId)" \
+                  --resource-group "$(resourceGroup)" \
+                  --stack-id "${stack_id}" \
+                  --template-file infra/main.bicep \
+                  --parameters infra/main.bicepparam \
+                  --action-on-unmanage detachAll \
+                  --deny-settings-mode none \
+                  --retention-interval PT3H \
+                  --output json \
+                  > "$(Build.ArtifactStagingDirectory)/stack-what-if.json"
+          - task: PublishPipelineArtifact@1
+            displayName: Publish what-if result
+            inputs:
+              targetPath: $(Build.ArtifactStagingDirectory)/stack-what-if.json
+              artifact: stack-what-if
+
+      - deployment: DeployStack
+        displayName: Deploy deployment stack
+        dependsOn: WhatIf
+        pool:
+          vmImage: ubuntu-latest
+        environment: ${{ parameters.environmentName }}
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                - task: AzureCLI@2
+                  displayName: Create or update the deployment stack
+                  env:
+                    APP_NAME: $(appName)
+                    LOCATION: $(location)
+                    SKU_NAME: $(skuName)
+                    GOOGLE_CLIENT_ID: $(googleClientId)
+                    GOOGLE_CLIENT_SECRET: $(googleClientSecret)
+                  inputs:
+                    azureSubscription: ${{ parameters.azureServiceConnection }}
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    inlineScript: |
+                      set -euo pipefail
+                      az stack group create \
+                        --name "$(stackName)" \
+                        --resource-group "$(resourceGroup)" \
+                        --template-file infra/main.bicep \
+                        --parameters infra/main.bicepparam \
+                        --action-on-unmanage detachAll \
+                        --deny-settings-mode none \
+                        --description "Portal foundation" \
+                        --yes
+
+  - stage: Application
+    displayName: Application
+    dependsOn: Infrastructure
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - deployment: DeploySite
+        displayName: Deploy site package
+        pool:
+          vmImage: ubuntu-latest
+        environment: ${{ parameters.environmentName }}
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: current
+                  artifact: site
+                - task: AzureCLI@2
+                  displayName: Zip deploy
+                  inputs:
+                    azureSubscription: ${{ parameters.azureServiceConnection }}
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    inlineScript: |
+                      set -euo pipefail
+                      az webapp deploy \
+                        --resource-group "$(resourceGroup)" \
+                        --name "$(appName)" \
+                        --src-path "$(Pipeline.Workspace)/site/site.zip" \
+                        --type zip

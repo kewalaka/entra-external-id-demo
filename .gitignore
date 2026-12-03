@@ -1,0 +1,12 @@
+bin/
+obj/
+packages/
+artifacts/
+.vs/
+*.user
+*.suo
+.idea/
+appsettings.local.json
+.nupkg-check/
+*.zip
+TestResults/

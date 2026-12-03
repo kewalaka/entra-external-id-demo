@@ -1,0 +1,38 @@
+# Portal foundation
+
+This is a .NET Framework 4.8 Web API and a page on the same site. Google signs the user in through OWIN.
+
+Users and refresh tokens are stored in memory. A restart clears them. Build the project in Visual Studio on Windows, or on a Windows build agent.
+
+## Issued tokens
+
+The API returns its own access token and refresh token in the URL fragment. The page stores both in `sessionStorage` and sends the access token as `Authorization: Bearer`. This is not a recommended design pattern.
+
+## Run
+
+Restore packages, then start the `Portal` project. IIS Express uses `https://localhost:44320/`.
+
+```powershell
+nuget restore Portal.sln
+msbuild src\Portal\Portal.csproj /p:Configuration=Release /p:DeployOnBuild=true /p:PublishProfile=Folder
+```
+
+The folder profile writes `artifacts\site`.
+
+## Azure
+
+`infra/main.bicep` deploys a Windows App Service plan and site with Azure Verified Modules. The plan module is `avm/res/web/serverfarm:0.7.1`, with `reserved` set to false and one worker. The site module is `avm/res/web/site:0.24.1`, on .NET Framework 4.8.
+
+`.azure-pipelines/azure-pipelines.yml` and `.github/workflows/portal.yml` run the same release. In Azure DevOps, create the pipeline from that file. Azure DevOps does not load it from the repository root.
+
+Pull requests build the site. A push to `main` continues with three steps.
+
+1. `az stack-whatif group create` runs, and the pipeline publishes the JSON.
+2. The `portal-foundation` environment must approve the run. `az stack group create` then updates the deployment stack. The stack detaches unmanaged resources. Deny mode is `none`, so the site package can still be deployed.
+3. The same environment must approve the run again. The pipeline zip-deploys the site.
+
+In Azure DevOps, add an Approval check to that environment. The service connection is `portal-foundation`. Secret variables are `googleClientId` and `googleClientSecret`.
+
+In GitHub, add required reviewers to the `portal-foundation` environment. The workflow signs in with OpenID Connect. Secrets are `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET`.
+
+`infra/main.bicepparam` reads `APP_NAME`, `LOCATION`, `SKU_NAME`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET`. Create the resource group before the first run, and set `appName` or `APP_NAME` to a unique site name.
