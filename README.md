@@ -1,4 +1,4 @@
-# Portal foundation
+# External ID using .Net 4.8
 
 This is a .NET Framework 4.8 Web API and a page on the same site. Google signs the user in through OWIN. This branch adds email sign-in through Entra External ID as a second provider.
 
@@ -23,7 +23,7 @@ The folder profile writes `artifacts\site`.
 
 `infra/main.bicep` deploys a Windows App Service plan and site. The plan has `reserved` set to false and one worker. The site runs .NET Framework 4.8.
 
-Create the resource group before the first run, and set `appName` to a unique site name. Parameters are in `infra/main.parameters.example.json`. Do not commit the secrets.
+Create the resource group before the first run. Set `appName` to a unique site name. Parameters are in `infra/main.parameters.example.json`. Do not commit the secrets.
 
 ```powershell
 az group create --name rg-portal-foundation --location australiaeast
