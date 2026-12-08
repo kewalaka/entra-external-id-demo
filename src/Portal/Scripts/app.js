@@ -2,7 +2,8 @@
   var storageKey = "portal.auth";
   var signin = document.getElementById("signin");
   var shell = document.getElementById("shell");
-  var providers = document.getElementById("providers");
+  var googleButton = document.getElementById("google");
+  var microsoftButton = document.getElementById("microsoft");
   var signinError = document.getElementById("signin-error");
   var profile = document.getElementById("profile");
   var who = document.getElementById("who");
@@ -44,21 +45,37 @@
     fetch("/api/Account/Providers")
       .then(function (response) { return response.json(); })
       .then(function (list) {
-        providers.innerHTML = "";
+        var google = null;
+        var microsoft = null;
         list.forEach(function (item) {
-          var button = document.createElement("button");
-          button.type = "button";
-          button.className = "provider";
-          button.textContent = item.DisplayName;
-          button.disabled = !item.Enabled;
-          button.addEventListener("click", function () { signIn(item.Name); });
-          providers.appendChild(button);
+          if (item.Name === "Google") google = item;
+          if (item.Name === "Microsoft") microsoft = item;
         });
+        googleButton.dataset.enabled = google && google.Enabled ? "true" : "false";
+        microsoftButton.dataset.enabled = microsoft && microsoft.Enabled ? "true" : "false";
       })
       .catch(function () {
+        googleButton.dataset.enabled = "false";
+        microsoftButton.dataset.enabled = "false";
         signinError.textContent = "The sign-in service did not respond.";
       });
   }
+
+  googleButton.addEventListener("click", function () {
+    if (googleButton.dataset.enabled !== "true") {
+      signinError.textContent = "Google sign-in needs a client id and secret on this site.";
+      return;
+    }
+    signIn("Google");
+  });
+
+  microsoftButton.addEventListener("click", function () {
+    if (microsoftButton.dataset.enabled !== "true") {
+      signinError.textContent = "Microsoft sign-in needs a client id and secret on this site.";
+      return;
+    }
+    signIn("Microsoft");
+  });
 
   function renderProfile(user) {
     signin.classList.add("hidden");
