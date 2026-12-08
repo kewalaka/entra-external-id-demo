@@ -36,7 +36,3 @@ Pull requests build the site. A push to `main` continues with three steps.
 3. The same environment must approve the run again. The pipeline zip-deploys the site.
 
 In Azure DevOps, add an Approval check to the `sandbox` environment. The service connection is `portal-foundation`. Secret variables are `googleClientId`, `googleClientSecret`, `microsoftClientId`, and `microsoftClientSecret`.
-
-In GitHub, add required reviewers to the `sandbox` environment. The workflow signs in with OpenID Connect. Secrets are `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `MICROSOFT_CLIENT_ID`, and `MICROSOFT_CLIENT_SECRET`. A provider is written to the site settings when both of its values are set.
-
-`infra/main.bicepparam` reads `APP_NAME`, `LOCATION`, `SKU_NAME`, `ENVIRONMENT`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `MICROSOFT_CLIENT_ID`, and `MICROSOFT_CLIENT_SECRET`. The plan and the site are tagged `environment=sandbox`. Create the resource group before the first run. This sandbox site is `pf-sandbox-1208`.
