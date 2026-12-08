@@ -14,13 +14,34 @@ param location string = resourceGroup().location
 ])
 param skuName string = 'B1'
 
-@description('Google OAuth client id. Register the redirect URI this deployment prints.')
+@description('Deployment environment. Sandbox is the sample environment.')
+param environment string = 'sandbox'
+
+@description('Google OAuth client id. Register the redirect URI this deployment prints. An empty value is stored as a placeholder.')
 @secure()
 param googleClientId string
 
-@description('Google OAuth client secret.')
+@description('Google OAuth client secret. An empty value is stored as a placeholder.')
 @secure()
 param googleClientSecret string
+
+@description('Microsoft application (client) ID. Leave empty to keep the current site setting.')
+@secure()
+param microsoftClientId string = ''
+
+@description('Microsoft client secret. Leave empty to keep the current site setting.')
+@secure()
+param microsoftClientSecret string = ''
+
+var googleClientIdValue = empty(googleClientId) ? 'placeholder-google-client-id' : googleClientId
+var googleClientSecretValue = empty(googleClientSecret) ? 'placeholder-google-client-secret' : googleClientSecret
+var microsoftSettings = empty(microsoftClientId) || empty(microsoftClientSecret) ? {} : {
+  MicrosoftClientId: microsoftClientId
+  MicrosoftClientSecret: microsoftClientSecret
+}
+var resourceTags = {
+  environment: environment
+}
 
 module plan 'br/public:avm/res/web/serverfarm:0.7.1' = {
   name: 'serverfarm'
@@ -31,6 +52,7 @@ module plan 'br/public:avm/res/web/serverfarm:0.7.1' = {
     reserved: false
     skuName: skuName
     skuCapacity: 1
+    tags: resourceTags
     enableTelemetry: false
   }
 }
@@ -43,6 +65,7 @@ module site 'br/public:avm/res/web/site:0.24.1' = {
     kind: 'app'
     serverFarmResourceId: plan.outputs.resourceId
     httpsOnly: true
+    tags: resourceTags
     enableTelemetry: false
     configs: [
       {
@@ -64,12 +87,13 @@ module site 'br/public:avm/res/web/site:0.24.1' = {
       }
       {
         name: 'appsettings'
-        retainCurrentAppSettings: false
-        properties: {
-          GoogleClientId: googleClientId
-          GoogleClientSecret: googleClientSecret
+        retainCurrentAppSettings: true
+        properties: union({
+          GoogleClientId: googleClientIdValue
+          GoogleClientSecret: googleClientSecretValue
+          PublicBaseUrl: 'https://${appName}.azurewebsites.net'
           AllowedRedirectOrigins: 'https://${appName}.azurewebsites.net'
-        }
+        }, microsoftSettings)
       }
     ]
   }
@@ -78,3 +102,4 @@ module site 'br/public:avm/res/web/site:0.24.1' = {
 output siteName string = site.outputs.name
 output siteUrl string = 'https://${site.outputs.defaultHostname}/'
 output googleRedirectUri string = 'https://${site.outputs.defaultHostname}/signin-google'
+output microsoftRedirectUri string = 'https://${site.outputs.defaultHostname}/signin-microsoft'

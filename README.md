@@ -32,11 +32,11 @@ The folder profile writes `artifacts\site`.
 Pull requests build the site. A push to `main` continues with three steps.
 
 1. `az stack-whatif group create` runs, and the pipeline publishes the JSON.
-2. The `portal-foundation` environment must approve the run. `az stack group create` then updates the deployment stack. The stack detaches unmanaged resources. Deny mode is `none`. The site package can still be deployed.
+2. The `sandbox` environment must approve the run. `az stack group create` then updates the deployment stack. The stack detaches unmanaged resources. Deny mode is `none`. The site package can still be deployed.
 3. The same environment must approve the run again. The pipeline zip-deploys the site.
 
-In Azure DevOps, add an Approval check to that environment. The service connection is `portal-foundation`. Secret variables are `googleClientId` and `googleClientSecret`.
+In Azure DevOps, add an Approval check to the `sandbox` environment. The service connection is `portal-foundation`. `googleClientId` and `googleClientSecret` are placeholders until you set those variables. `microsoftClientId` and `microsoftClientSecret` are secret variables.
 
-In GitHub, add required reviewers to the `portal-foundation` environment. The workflow signs in with OpenID Connect. Secrets are `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET`.
+In GitHub, add required reviewers to the `sandbox` environment. The workflow signs in with OpenID Connect. Secrets are `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `MICROSOFT_CLIENT_ID`, and `MICROSOFT_CLIENT_SECRET`. `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are optional. Unset secrets use the same placeholders. `MICROSOFT_CLIENT_ID` and `MICROSOFT_CLIENT_SECRET` are written to the site settings when both are set.
 
-`infra/main.bicepparam` reads `APP_NAME`, `LOCATION`, `SKU_NAME`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET`. Create the resource group before the first run. Set `appName` or `APP_NAME` to a unique site name.
+`infra/main.bicepparam` reads `APP_NAME`, `LOCATION`, `SKU_NAME`, `ENVIRONMENT`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET`. An empty Google value is replaced in `infra/main.bicep` and written to the site settings `GoogleClientId` and `GoogleClientSecret`. The plan and the site are tagged `environment=sandbox`. Create the resource group before the first run. This sandbox site is `pf-sandbox-1208`.

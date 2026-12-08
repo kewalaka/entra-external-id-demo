@@ -12,10 +12,11 @@ permissions:
 
 env:
   RESOURCE_GROUP: rg-portal-foundation
-  APP_NAME: portal-foundation-change-me
+  APP_NAME: pf-sandbox-1208
   LOCATION: australiaeast
   STACK_NAME: portal-foundation
   SKU_NAME: B1
+  ENVIRONMENT: sandbox
 
 jobs:
   build:
@@ -50,14 +51,12 @@ jobs:
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       - name: Preview the deployment stack
         env:
-          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
-          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID || 'placeholder-google-client-id' }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET || 'placeholder-google-client-secret' }}
+          MICROSOFT_CLIENT_ID: ${{ secrets.MICROSOFT_CLIENT_ID }}
+          MICROSOFT_CLIENT_SECRET: ${{ secrets.MICROSOFT_CLIENT_SECRET }}
         run: |
           set -euo pipefail
-          if [ -z "${GOOGLE_CLIENT_ID}" ] || [ -z "${GOOGLE_CLIENT_SECRET}" ]; then
-            echo "Set secrets GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET."
-            exit 1
-          fi
           subscription=$(az account show --query id --output tsv)
           stack_id="/subscriptions/${subscription}/resourceGroups/${RESOURCE_GROUP}/providers/Microsoft.Resources/deploymentStacks/${STACK_NAME}"
           az stack-whatif group create \
@@ -81,7 +80,7 @@ jobs:
     needs: what-if
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    environment: portal-foundation
+    environment: sandbox
     steps:
       - uses: actions/checkout@v4
       - uses: azure/login@v2
@@ -91,8 +90,10 @@ jobs:
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       - name: Create or update the deployment stack
         env:
-          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
-          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID || 'placeholder-google-client-id' }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET || 'placeholder-google-client-secret' }}
+          MICROSOFT_CLIENT_ID: ${{ secrets.MICROSOFT_CLIENT_ID }}
+          MICROSOFT_CLIENT_SECRET: ${{ secrets.MICROSOFT_CLIENT_SECRET }}
         run: |
           set -euo pipefail
           az stack group create \
@@ -110,7 +111,7 @@ jobs:
     needs: deploy-stack
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    environment: portal-foundation
+    environment: sandbox
     steps:
       - uses: azure/login@v2
         with:
