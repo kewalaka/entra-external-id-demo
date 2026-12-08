@@ -4,7 +4,7 @@ This is a .NET Framework 4.8 Web API and a page on the same site. Google and Mic
 
 Users and refresh tokens are stored in memory. A restart clears them. Build the project in Visual Studio on Windows, or on a Windows build agent.
 
-Email sign-in setup is in [docs/external-id.md](docs/external-id.md).
+The workshop steps, after the tenant exists, are in [docs/workshop.md](docs/workshop.md). How email sign-in works is in [docs/external-id.md](docs/external-id.md).
 
 ## Issued tokens
 
