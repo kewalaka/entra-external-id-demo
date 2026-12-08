@@ -24,8 +24,6 @@ variables:
   location: australiaeast
   stackName: portal-foundation
   skuName: B1
-  googleClientId: placeholder-google-client-id
-  googleClientSecret: placeholder-google-client-secret
   buildConfiguration: Release
 
 stages:

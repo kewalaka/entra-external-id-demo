@@ -17,13 +17,13 @@ param skuName string = 'B1'
 @description('Deployment environment. Sandbox is the sample environment.')
 param environment string = 'sandbox'
 
-@description('Google OAuth client id. Register the redirect URI this deployment prints. An empty value is stored as a placeholder.')
+@description('Google OAuth client id. Leave empty to keep the current site setting.')
 @secure()
-param googleClientId string
+param googleClientId string = ''
 
-@description('Google OAuth client secret. An empty value is stored as a placeholder.')
+@description('Google OAuth client secret. Leave empty to keep the current site setting.')
 @secure()
-param googleClientSecret string
+param googleClientSecret string = ''
 
 @description('Microsoft application (client) ID. Leave empty to keep the current site setting.')
 @secure()
@@ -33,8 +33,10 @@ param microsoftClientId string = ''
 @secure()
 param microsoftClientSecret string = ''
 
-var googleClientIdValue = empty(googleClientId) ? 'placeholder-google-client-id' : googleClientId
-var googleClientSecretValue = empty(googleClientSecret) ? 'placeholder-google-client-secret' : googleClientSecret
+var googleSettings = empty(googleClientId) || empty(googleClientSecret) ? {} : {
+  GoogleClientId: googleClientId
+  GoogleClientSecret: googleClientSecret
+}
 var microsoftSettings = empty(microsoftClientId) || empty(microsoftClientSecret) ? {} : {
   MicrosoftClientId: microsoftClientId
   MicrosoftClientSecret: microsoftClientSecret
@@ -88,12 +90,10 @@ module site 'br/public:avm/res/web/site:0.24.1' = {
       {
         name: 'appsettings'
         retainCurrentAppSettings: true
-        properties: union({
-          GoogleClientId: googleClientIdValue
-          GoogleClientSecret: googleClientSecretValue
+        properties: union(union({
           PublicBaseUrl: 'https://${appName}.azurewebsites.net'
           AllowedRedirectOrigins: 'https://${appName}.azurewebsites.net'
-        }, microsoftSettings)
+        }, googleSettings), microsoftSettings)
       }
     ]
   }
