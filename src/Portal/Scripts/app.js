@@ -4,6 +4,7 @@
   var shell = document.getElementById("shell");
   var googleButton = document.getElementById("google");
   var microsoftButton = document.getElementById("microsoft");
+  var emailButton = document.getElementById("email");
   var signinError = document.getElementById("signin-error");
   var profile = document.getElementById("profile");
   var who = document.getElementById("who");
@@ -47,16 +48,20 @@
       .then(function (list) {
         var google = null;
         var microsoft = null;
+        var email = null;
         list.forEach(function (item) {
           if (item.Name === "Google") google = item;
           if (item.Name === "Microsoft") microsoft = item;
+          if (item.Name === "ExternalId") email = item;
         });
         googleButton.dataset.enabled = google && google.Enabled ? "true" : "false";
         microsoftButton.dataset.enabled = microsoft && microsoft.Enabled ? "true" : "false";
+        emailButton.dataset.enabled = email && email.Enabled ? "true" : "false";
       })
       .catch(function () {
         googleButton.dataset.enabled = "false";
         microsoftButton.dataset.enabled = "false";
+        emailButton.dataset.enabled = "false";
         signinError.textContent = "The sign-in service did not respond.";
       });
   }
@@ -75,6 +80,14 @@
       return;
     }
     signIn("Microsoft");
+  });
+
+  emailButton.addEventListener("click", function () {
+    if (emailButton.dataset.enabled !== "true") {
+      signinError.textContent = "Email sign-in needs a client id, secret, and authority on this site.";
+      return;
+    }
+    signIn("ExternalId");
   });
 
   function renderProfile(user) {
@@ -152,12 +165,21 @@
     });
   });
 
+  function signInErrorFromLocation() {
+    var raw = (location.hash || "").replace(/^#/, "");
+    var query = raw.indexOf("?") >= 0 ? raw.slice(raw.indexOf("?") + 1) : "";
+    var params = new URLSearchParams(query);
+    if (params.get("error") === "missing-oid") return "Email sign-in did not return an object id.";
+    if (params.get("error") === "missing-subject") return "Microsoft sign-in did not return a subject.";
+    return "";
+  }
+
   window.addEventListener("hashchange", route);
   captureFragment();
   route();
 
   function route() {
-    if ((location.hash || "#/signin") === "#/signin") showSignIn();
+    if ((location.hash || "#/signin").indexOf("#/signin") === 0) showSignIn(signInErrorFromLocation());
     else showHome();
   }
 }());

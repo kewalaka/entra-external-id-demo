@@ -56,6 +56,10 @@ jobs:
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           MICROSOFT_CLIENT_ID: ${{ secrets.MICROSOFT_CLIENT_ID }}
           MICROSOFT_CLIENT_SECRET: ${{ secrets.MICROSOFT_CLIENT_SECRET }}
+          EXTERNAL_ID_CLIENT_ID: ${{ secrets.EXTERNAL_ID_CLIENT_ID }}
+          EXTERNAL_ID_CLIENT_SECRET: ${{ secrets.EXTERNAL_ID_CLIENT_SECRET }}
+          EXTERNAL_ID_AUTHORITY: ${{ secrets.EXTERNAL_ID_AUTHORITY }}
+          EXTERNAL_ID_USER_FLOW: ${{ secrets.EXTERNAL_ID_USER_FLOW }}
         run: |
           set -euo pipefail
           subscription=$(az account show --query id --output tsv)
@@ -95,6 +99,10 @@ jobs:
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           MICROSOFT_CLIENT_ID: ${{ secrets.MICROSOFT_CLIENT_ID }}
           MICROSOFT_CLIENT_SECRET: ${{ secrets.MICROSOFT_CLIENT_SECRET }}
+          EXTERNAL_ID_CLIENT_ID: ${{ secrets.EXTERNAL_ID_CLIENT_ID }}
+          EXTERNAL_ID_CLIENT_SECRET: ${{ secrets.EXTERNAL_ID_CLIENT_SECRET }}
+          EXTERNAL_ID_AUTHORITY: ${{ secrets.EXTERNAL_ID_AUTHORITY }}
+          EXTERNAL_ID_USER_FLOW: ${{ secrets.EXTERNAL_ID_USER_FLOW }}
         run: |
           set -euo pipefail
           az stack group create \

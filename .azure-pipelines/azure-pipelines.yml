@@ -85,6 +85,10 @@ stages:
               GOOGLE_CLIENT_SECRET: $(googleClientSecret)
               MICROSOFT_CLIENT_ID: $(microsoftClientId)
               MICROSOFT_CLIENT_SECRET: $(microsoftClientSecret)
+              EXTERNAL_ID_CLIENT_ID: $(externalIdClientId)
+              EXTERNAL_ID_CLIENT_SECRET: $(externalIdClientSecret)
+              EXTERNAL_ID_AUTHORITY: $(externalIdAuthority)
+              EXTERNAL_ID_USER_FLOW: $(externalIdUserFlow)
             inputs:
               azureSubscription: ${{ parameters.azureServiceConnection }}
               scriptType: bash
@@ -133,6 +137,10 @@ stages:
                     GOOGLE_CLIENT_SECRET: $(googleClientSecret)
                     MICROSOFT_CLIENT_ID: $(microsoftClientId)
                     MICROSOFT_CLIENT_SECRET: $(microsoftClientSecret)
+                    EXTERNAL_ID_CLIENT_ID: $(externalIdClientId)
+                    EXTERNAL_ID_CLIENT_SECRET: $(externalIdClientSecret)
+                    EXTERNAL_ID_AUTHORITY: $(externalIdAuthority)
+                    EXTERNAL_ID_USER_FLOW: $(externalIdUserFlow)
                   inputs:
                     azureSubscription: ${{ parameters.azureServiceConnection }}
                     scriptType: bash

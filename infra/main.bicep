@@ -33,6 +33,21 @@ param microsoftClientId string = ''
 @secure()
 param microsoftClientSecret string = ''
 
+@description('Entra External ID application (client) ID. Leave empty to keep the current site setting.')
+@secure()
+param externalIdClientId string = ''
+
+@description('Entra External ID client secret. Leave empty to keep the current site setting.')
+@secure()
+param externalIdClientSecret string = ''
+
+@description('Entra External ID v2.0 authority. Leave empty to keep the current site setting.')
+@secure()
+param externalIdAuthority string = ''
+
+@description('Entra External ID user flow name. Written only when the other External ID values are set.')
+param externalIdUserFlow string = ''
+
 var googleSettings = empty(googleClientId) || empty(googleClientSecret) ? {} : {
   GoogleClientId: googleClientId
   GoogleClientSecret: googleClientSecret
@@ -40,6 +55,12 @@ var googleSettings = empty(googleClientId) || empty(googleClientSecret) ? {} : {
 var microsoftSettings = empty(microsoftClientId) || empty(microsoftClientSecret) ? {} : {
   MicrosoftClientId: microsoftClientId
   MicrosoftClientSecret: microsoftClientSecret
+}
+var externalIdSettings = empty(externalIdClientId) || empty(externalIdClientSecret) || empty(externalIdAuthority) ? {} : {
+  ExternalIdClientId: externalIdClientId
+  ExternalIdClientSecret: externalIdClientSecret
+  ExternalIdAuthority: externalIdAuthority
+  ExternalIdUserFlow: externalIdUserFlow
 }
 var resourceTags = {
   environment: environment
@@ -90,10 +111,10 @@ module site 'br/public:avm/res/web/site:0.24.1' = {
       {
         name: 'appsettings'
         retainCurrentAppSettings: true
-        properties: union(union({
+        properties: union(union(union({
           PublicBaseUrl: 'https://${appName}.azurewebsites.net'
           AllowedRedirectOrigins: 'https://${appName}.azurewebsites.net'
-        }, googleSettings), microsoftSettings)
+        }, googleSettings), microsoftSettings), externalIdSettings)
       }
     ]
   }
@@ -103,3 +124,4 @@ output siteName string = site.outputs.name
 output siteUrl string = 'https://${site.outputs.defaultHostname}/'
 output googleRedirectUri string = 'https://${site.outputs.defaultHostname}/signin-google'
 output microsoftRedirectUri string = 'https://${site.outputs.defaultHostname}/signin-microsoft'
+output externalIdRedirectUri string = 'https://${site.outputs.defaultHostname}/signin-externalid'

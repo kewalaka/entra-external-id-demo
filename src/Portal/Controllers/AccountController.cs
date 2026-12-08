@@ -32,6 +32,12 @@ namespace Portal.Controllers
                     Name = "Google",
                     DisplayName = "Google",
                     Enabled = GoogleConfigured()
+                },
+                new
+                {
+                    Name = Startup.ExternalIdProvider,
+                    DisplayName = "Email",
+                    Enabled = ExternalIdConfigured()
                 }
             });
         }
@@ -216,6 +222,11 @@ namespace Portal.Controllers
             return HasSettings("MicrosoftClientId", "MicrosoftClientSecret");
         }
 
+        private static bool ExternalIdConfigured()
+        {
+            return HasSettings("ExternalIdClientId", "ExternalIdClientSecret", "ExternalIdAuthority");
+        }
+
         private static bool HasSettings(params string[] keys)
         {
             return keys.All(key => !string.IsNullOrWhiteSpace(ConfigurationManager.AppSettings[key]));
@@ -231,6 +242,11 @@ namespace Portal.Controllers
             if (string.Equals(provider, Startup.MicrosoftProvider, StringComparison.OrdinalIgnoreCase))
             {
                 return new ProviderChoice(Startup.MicrosoftProvider, Startup.MicrosoftProvider, MicrosoftConfigured());
+            }
+
+            if (string.Equals(provider, Startup.ExternalIdProvider, StringComparison.OrdinalIgnoreCase))
+            {
+                return new ProviderChoice(Startup.ExternalIdProvider, Startup.ExternalIdProvider, ExternalIdConfigured());
             }
 
             return null;

@@ -25,6 +25,7 @@ namespace Portal
     {
         public const string ExternalCookie = "ExternalCookie";
         public const string MicrosoftProvider = "Microsoft";
+        public const string ExternalIdProvider = "ExternalId";
 
         public void Configuration(IAppBuilder app)
         {
@@ -76,51 +77,118 @@ namespace Portal
 
             var microsoftId = ConfigurationManager.AppSettings["MicrosoftClientId"];
             var microsoftSecret = ConfigurationManager.AppSettings["MicrosoftClientSecret"];
-            if (string.IsNullOrWhiteSpace(microsoftId) || string.IsNullOrWhiteSpace(microsoftSecret))
+            if (!string.IsNullOrWhiteSpace(microsoftId) && !string.IsNullOrWhiteSpace(microsoftSecret))
+            {
+                app.UseOpenIdConnectAuthentication(new OpenIdConnectAuthenticationOptions
+                {
+                    AuthenticationType = MicrosoftProvider,
+                    ClientId = microsoftId,
+                    ClientSecret = microsoftSecret,
+                    Authority = "https://login.microsoftonline.com/common/v2.0",
+                    CallbackPath = new PathString("/signin-microsoft"),
+                    ResponseType = OpenIdConnectResponseType.Code,
+                    RedeemCode = true,
+                    UsePkce = true,
+                    Scope = "openid profile email User.Read",
+                    SignInAsAuthenticationType = ExternalCookie,
+                    TokenValidationParameters = new TokenValidationParameters
+                    {
+                        NameClaimType = "name",
+                        ValidateIssuer = true,
+                        IssuerValidator = ValidateMicrosoftIssuer
+                    },
+                    Notifications = new OpenIdConnectAuthenticationNotifications
+                    {
+                        RedirectToIdentityProvider = notification =>
+                        {
+                            notification.ProtocolMessage.RedirectUri = PublicBase(notification.Request) + "/signin-microsoft";
+                            return Task.CompletedTask;
+                        },
+                        SecurityTokenValidated = notification =>
+                        {
+                            var source = notification.AuthenticationTicket.Identity;
+                            var subject = First(source, "oid", "http://schemas.microsoft.com/identity/claims/objectidentifier", "sub", ClaimTypes.NameIdentifier);
+                            if (string.IsNullOrEmpty(subject))
+                            {
+                                notification.HandleResponse();
+                                notification.Response.Redirect("/#/signin?error=missing-subject");
+                                return Task.CompletedTask;
+                            }
+
+                            var email = First(source, "email", "preferred_username", ClaimTypes.Email);
+                            var name = First(source, "name", ClaimTypes.Name) ?? email ?? subject;
+                            var identity = new ClaimsIdentity(source.AuthenticationType);
+                            identity.AddClaim(new Claim(ClaimTypes.NameIdentifier, subject));
+                            identity.AddClaim(new Claim(ClaimTypes.Name, name));
+                            if (!string.IsNullOrEmpty(email))
+                            {
+                                identity.AddClaim(new Claim(ClaimTypes.Email, email));
+                            }
+
+                            notification.AuthenticationTicket = new AuthenticationTicket(
+                                identity,
+                                notification.AuthenticationTicket.Properties);
+                            return Task.CompletedTask;
+                        }
+                    }
+                });
+            }
+
+            var externalId = ConfigurationManager.AppSettings["ExternalIdClientId"];
+            var externalSecret = ConfigurationManager.AppSettings["ExternalIdClientSecret"];
+            var externalAuthority = ConfigurationManager.AppSettings["ExternalIdAuthority"];
+            if (string.IsNullOrWhiteSpace(externalId)
+                || string.IsNullOrWhiteSpace(externalSecret)
+                || string.IsNullOrWhiteSpace(externalAuthority))
             {
                 return;
             }
 
+            var userFlow = ConfigurationManager.AppSettings["ExternalIdUserFlow"];
             app.UseOpenIdConnectAuthentication(new OpenIdConnectAuthenticationOptions
             {
-                AuthenticationType = MicrosoftProvider,
-                ClientId = microsoftId,
-                ClientSecret = microsoftSecret,
-                Authority = "https://login.microsoftonline.com/common/v2.0",
-                CallbackPath = new PathString("/signin-microsoft"),
+                AuthenticationType = ExternalIdProvider,
+                ClientId = externalId,
+                ClientSecret = externalSecret,
+                Authority = externalAuthority.TrimEnd('/'),
+                CallbackPath = new PathString("/signin-externalid"),
                 ResponseType = OpenIdConnectResponseType.Code,
                 RedeemCode = true,
                 UsePkce = true,
-                Scope = "openid profile email User.Read",
+                Scope = "openid profile email",
                 SignInAsAuthenticationType = ExternalCookie,
                 TokenValidationParameters = new TokenValidationParameters
                 {
                     NameClaimType = "name",
-                    ValidateIssuer = true,
-                    IssuerValidator = ValidateMicrosoftIssuer
+                    ValidateIssuer = true
                 },
                 Notifications = new OpenIdConnectAuthenticationNotifications
                 {
                     RedirectToIdentityProvider = notification =>
                     {
-                        notification.ProtocolMessage.RedirectUri = PublicBase(notification.Request) + "/signin-microsoft";
+                        notification.ProtocolMessage.RedirectUri = PublicBase(notification.Request) + "/signin-externalid";
+                        if (!string.IsNullOrWhiteSpace(userFlow))
+                        {
+                            notification.ProtocolMessage.SetParameter("p", userFlow);
+                        }
+
                         return Task.CompletedTask;
                     },
                     SecurityTokenValidated = notification =>
                     {
                         var source = notification.AuthenticationTicket.Identity;
-                        var subject = First(source, "oid", "http://schemas.microsoft.com/identity/claims/objectidentifier", "sub", ClaimTypes.NameIdentifier);
-                        if (string.IsNullOrEmpty(subject))
+                        var oid = First(source, "oid", "http://schemas.microsoft.com/identity/claims/objectidentifier");
+                        if (string.IsNullOrEmpty(oid))
                         {
                             notification.HandleResponse();
-                            notification.Response.Redirect("/#/signin?error=missing-subject");
+                            notification.Response.Redirect("/#/signin?error=missing-oid");
                             return Task.CompletedTask;
                         }
 
                         var email = First(source, "email", "preferred_username", ClaimTypes.Email);
-                        var name = First(source, "name", ClaimTypes.Name) ?? email ?? subject;
+                        var name = First(source, "name", ClaimTypes.Name, ClaimTypes.GivenName) ?? email ?? oid;
                         var identity = new ClaimsIdentity(source.AuthenticationType);
-                        identity.AddClaim(new Claim(ClaimTypes.NameIdentifier, subject));
+                        identity.AddClaim(new Claim(ClaimTypes.NameIdentifier, oid));
                         identity.AddClaim(new Claim(ClaimTypes.Name, name));
                         if (!string.IsNullOrEmpty(email))
                         {

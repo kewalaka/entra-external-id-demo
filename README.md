@@ -1,16 +1,16 @@
 # External ID using .Net 4.8
 
-This is a .NET Framework 4.8 Web API and a page on the same site. Google signs the user in through OWIN.
+This is a .NET Framework 4.8 Web API and a page on the same site. Google and Microsoft sign the user in through OWIN. This branch adds email sign-in through Entra External ID.
 
 Users and refresh tokens are stored in memory. A restart clears them. Build the project in Visual Studio on Windows, or on a Windows build agent.
 
-The `external-id` branch is the next step. It adds email sign-in with Entra External ID.
+Email sign-in setup is in [docs/external-id.md](docs/external-id.md).
 
 ## Issued tokens
 
 The API returns its own access token and refresh token in the URL fragment. The page stores both in `sessionStorage`. The page sends the access token as `Authorization: Bearer`. This is not a recommended design pattern. [docs/issued-tokens.md](docs/issued-tokens.md) describes the risks.
 
-The `external-id` branch still returns the API token in the URL fragment.
+This branch still returns the API token in the URL fragment.
 
 ## Run
 
@@ -35,4 +35,4 @@ Pull requests build the site. A push to `main`, or a workflow dispatch on the br
 2. The `sandbox` environment must approve the run. `az stack group create` then updates the deployment stack. The stack detaches unmanaged resources. Deny mode is `none`. The site package can still be deployed.
 3. The same environment must approve the run again. The pipeline zip-deploys the site.
 
-In Azure DevOps, add an Approval check to the `sandbox` environment. The service connection is `portal-foundation`. Secret variables are `googleClientId`, `googleClientSecret`, `microsoftClientId`, and `microsoftClientSecret`.
+In Azure DevOps, add an Approval check to the `sandbox` environment. The service connection is `portal-foundation`. Secret variables are `googleClientId`, `googleClientSecret`, `microsoftClientId`, `microsoftClientSecret`, `externalIdClientId`, `externalIdClientSecret`, `externalIdAuthority`, and `externalIdUserFlow`.
