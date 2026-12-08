@@ -108,4 +108,4 @@ The Email button stays disabled until the client ID, the secret, and the authori
 
 A second sign-in with the same mailbox returns the same user. Microsoft or Google on the same page creates a different user. This sample does not join those accounts.
 
-How the request moves is in [external-id.md](external-id.md).
+How the request moves is in [external-id.md](external-id.md). Domain limits and authenticator MFA are in [mfa-and-domains.md](mfa-and-domains.md).

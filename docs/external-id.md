@@ -1,6 +1,6 @@
 # External ID on this branch
 
-This branch adds email sign-in beside the Microsoft and Google buttons. After Entra accepts the person, this API issues its own access token and refresh token. The browser does not call `ciamlogin.com`. [issued-tokens.md](issued-tokens.md) describes the token handoff. The click path for the workshop is in [workshop.md](workshop.md).
+This branch adds email sign-in beside the Microsoft and Google buttons. After Entra accepts the person, this API issues its own access token and refresh token. The browser does not call `ciamlogin.com`. [issued-tokens.md](issued-tokens.md) describes the token handoff. The click path for the workshop is in [workshop.md](workshop.md). Domain limits and authenticator MFA are in [mfa-and-domains.md](mfa-and-domains.md).
 
 ## What you configure in Entra
 
