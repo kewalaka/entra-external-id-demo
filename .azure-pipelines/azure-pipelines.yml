@@ -16,11 +16,11 @@ parameters:
   - name: environmentName
     displayName: Environment that gates infrastructure and the app
     type: string
-    default: portal-foundation
+    default: sandbox
 
 variables:
   resourceGroup: rg-portal-foundation
-  appName: portal-foundation-change-me
+  appName: pf-sandbox-1208
   location: australiaeast
   stackName: portal-foundation
   skuName: B1
@@ -46,10 +46,10 @@ stages:
             displayName: Build and publish
             inputs:
               solution: src/Portal/Portal.csproj
-              vsVersion: '17.0'
+              vsVersion: latest
               platform: Any CPU
               configuration: $(buildConfiguration)
-              msbuildArgs: /p:DeployOnBuild=true /p:PublishProfile=Folder /p:PublishUrl=$(Build.SourcesDirectory)\artifacts\site /p:VisualStudioVersion=17.0
+              msbuildArgs: /p:DeployOnBuild=true /p:PublishProfile=Folder /p:PublishUrl=$(Build.SourcesDirectory)\artifacts\site
           - task: ArchiveFiles@2
             displayName: Zip site
             inputs:
@@ -80,18 +80,17 @@ stages:
               APP_NAME: $(appName)
               LOCATION: $(location)
               SKU_NAME: $(skuName)
+              ENVIRONMENT: ${{ parameters.environmentName }}
               GOOGLE_CLIENT_ID: $(googleClientId)
               GOOGLE_CLIENT_SECRET: $(googleClientSecret)
+              MICROSOFT_CLIENT_ID: $(microsoftClientId)
+              MICROSOFT_CLIENT_SECRET: $(microsoftClientSecret)
             inputs:
               azureSubscription: ${{ parameters.azureServiceConnection }}
               scriptType: bash
               scriptLocation: inlineScript
               inlineScript: |
                 set -euo pipefail
-                if [ -z "${GOOGLE_CLIENT_ID}" ] || [ -z "${GOOGLE_CLIENT_SECRET}" ]; then
-                  echo "Set secret pipeline variables googleClientId and googleClientSecret."
-                  exit 1
-                fi
                 subscription=$(az account show --query id --output tsv)
                 stack_id="/subscriptions/${subscription}/resourceGroups/$(resourceGroup)/providers/Microsoft.Resources/deploymentStacks/$(stackName)"
                 mkdir -p "$(Build.ArtifactStagingDirectory)"
@@ -129,8 +128,11 @@ stages:
                     APP_NAME: $(appName)
                     LOCATION: $(location)
                     SKU_NAME: $(skuName)
+                    ENVIRONMENT: ${{ parameters.environmentName }}
                     GOOGLE_CLIENT_ID: $(googleClientId)
                     GOOGLE_CLIENT_SECRET: $(googleClientSecret)
+                    MICROSOFT_CLIENT_ID: $(microsoftClientId)
+                    MICROSOFT_CLIENT_SECRET: $(microsoftClientSecret)
                   inputs:
                     azureSubscription: ${{ parameters.azureServiceConnection }}
                     scriptType: bash

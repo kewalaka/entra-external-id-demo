@@ -23,6 +23,12 @@ namespace Portal.Controllers
             {
                 new
                 {
+                    Name = Startup.MicrosoftProvider,
+                    DisplayName = "Microsoft",
+                    Enabled = MicrosoftConfigured()
+                },
+                new
+                {
                     Name = "Google",
                     DisplayName = "Google",
                     Enabled = GoogleConfigured()
@@ -37,7 +43,8 @@ namespace Portal.Controllers
         [Route("Login")]
         public IHttpActionResult Login(string provider, string response_type, string client_id, string redirect_uri)
         {
-            if (!string.Equals(provider, "Google", StringComparison.OrdinalIgnoreCase))
+            var known = FindProvider(provider);
+            if (known == null)
             {
                 return BadRequest("Unknown provider.");
             }
@@ -53,11 +60,11 @@ namespace Portal.Controllers
                 return BadRequest("Redirect URI is not allowed.");
             }
 
-            if (!GoogleConfigured())
+            if (!known.Enabled)
             {
                 return Content(HttpStatusCode.ServiceUnavailable, new
                 {
-                    Message = "Google client id and secret are not configured."
+                    Message = known.Name + " client id and secret are not configured."
                 });
             }
 
@@ -67,19 +74,19 @@ namespace Portal.Controllers
                 var context = Request.GetOwinContext();
                 context.Authentication.Challenge(
                     new AuthenticationProperties { RedirectUri = Request.RequestUri.PathAndQuery },
-                    "Google");
+                    known.AuthenticationType);
                 return Unauthorized();
             }
 
             var providerKey = identity.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (string.IsNullOrEmpty(providerKey))
             {
-                return Content(HttpStatusCode.BadGateway, new { Message = "Google did not return a subject." });
+                return Content(HttpStatusCode.BadGateway, new { Message = known.Name + " did not return a subject." });
             }
 
             var name = FirstValue(identity, ClaimTypes.Name, "name") ?? providerKey;
             var email = FirstValue(identity, ClaimTypes.Email, "email");
-            var user = UserStore.FindOrCreate("Google", providerKey, name, email);
+            var user = UserStore.FindOrCreate(known.Name, providerKey, name, email);
             var accessToken = AccessTokens.Protect(new AccessTokens.UserTicket
             {
                 UserId = user.UserId,
@@ -201,8 +208,46 @@ namespace Portal.Controllers
 
         private static bool GoogleConfigured()
         {
-            return !string.IsNullOrWhiteSpace(ConfigurationManager.AppSettings["GoogleClientId"])
-                && !string.IsNullOrWhiteSpace(ConfigurationManager.AppSettings["GoogleClientSecret"]);
+            return HasSettings("GoogleClientId", "GoogleClientSecret");
+        }
+
+        private static bool MicrosoftConfigured()
+        {
+            return HasSettings("MicrosoftClientId", "MicrosoftClientSecret");
+        }
+
+        private static bool HasSettings(params string[] keys)
+        {
+            return keys.All(key => !string.IsNullOrWhiteSpace(ConfigurationManager.AppSettings[key]));
+        }
+
+        private static ProviderChoice FindProvider(string provider)
+        {
+            if (string.Equals(provider, "Google", StringComparison.OrdinalIgnoreCase))
+            {
+                return new ProviderChoice("Google", "Google", GoogleConfigured());
+            }
+
+            if (string.Equals(provider, Startup.MicrosoftProvider, StringComparison.OrdinalIgnoreCase))
+            {
+                return new ProviderChoice(Startup.MicrosoftProvider, Startup.MicrosoftProvider, MicrosoftConfigured());
+            }
+
+            return null;
+        }
+
+        private sealed class ProviderChoice
+        {
+            public ProviderChoice(string name, string authenticationType, bool enabled)
+            {
+                Name = name;
+                AuthenticationType = authenticationType;
+                Enabled = enabled;
+            }
+
+            public string Name { get; }
+            public string AuthenticationType { get; }
+            public bool Enabled { get; }
         }
 
         private static bool IsAllowedRedirect(string redirectUri)
