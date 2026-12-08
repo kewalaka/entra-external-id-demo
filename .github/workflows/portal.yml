@@ -1,6 +1,7 @@
 name: Portal
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
   pull_request:
@@ -29,7 +30,7 @@ jobs:
       - name: Restore packages
         run: nuget restore Portal.sln
       - name: Build and publish
-        run: msbuild src/Portal/Portal.csproj /p:Configuration=Release /p:DeployOnBuild=true /p:PublishProfile=Folder /p:PublishUrl=${{ github.workspace }}\artifacts\site /p:VisualStudioVersion=17.0
+        run: msbuild src/Portal/Portal.csproj /p:Configuration=Release /p:DeployOnBuild=true /p:PublishProfile=Folder /p:PublishUrl=${{ github.workspace }}\artifacts\site
       - name: Zip site
         run: Compress-Archive -Path artifacts\site\* -DestinationPath site.zip
       - uses: actions/upload-artifact@v4
@@ -40,7 +41,7 @@ jobs:
   what-if:
     name: Stack what-if
     needs: build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -78,7 +79,7 @@ jobs:
   deploy-stack:
     name: Deploy deployment stack
     needs: what-if
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     environment: sandbox
     steps:
@@ -109,7 +110,7 @@ jobs:
   deploy-site:
     name: Deploy site package
     needs: deploy-stack
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     environment: sandbox
     steps:

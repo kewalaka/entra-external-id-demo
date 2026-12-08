@@ -46,10 +46,10 @@ stages:
             displayName: Build and publish
             inputs:
               solution: src/Portal/Portal.csproj
-              vsVersion: '17.0'
+              vsVersion: latest
               platform: Any CPU
               configuration: $(buildConfiguration)
-              msbuildArgs: /p:DeployOnBuild=true /p:PublishProfile=Folder /p:PublishUrl=$(Build.SourcesDirectory)\artifacts\site /p:VisualStudioVersion=17.0
+              msbuildArgs: /p:DeployOnBuild=true /p:PublishProfile=Folder /p:PublishUrl=$(Build.SourcesDirectory)\artifacts\site
           - task: ArchiveFiles@2
             displayName: Zip site
             inputs:

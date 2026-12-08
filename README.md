@@ -29,7 +29,7 @@ The folder profile writes `artifacts\site`.
 
 `.azure-pipelines/azure-pipelines.yml` and `.github/workflows/portal.yml` run the same release. In Azure DevOps, create the pipeline from that file. Azure DevOps does not load it from the repository root.
 
-Pull requests build the site. A push to `main` continues with three steps.
+Pull requests build the site. A push to `main`, or a workflow dispatch on the branch you choose, continues with three steps.
 
 1. `az stack-whatif group create` runs, and the pipeline publishes the JSON.
 2. The `sandbox` environment must approve the run. `az stack group create` then updates the deployment stack. The stack detaches unmanaged resources. Deny mode is `none`. The site package can still be deployed.
