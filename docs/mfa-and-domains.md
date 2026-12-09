@@ -24,11 +24,13 @@ Customer sign-up has no domain box. An enabled provider and an empty extension s
 
 ## Allow two domains
 
-Microsoft's article for this extension is still marked preview: [Create a custom authentication extension for attribute collection](https://learn.microsoft.com/en-us/entra/identity-platform/custom-extension-attribute-collection).
+This branch answers the check at `POST /api/signup/domains`. The app setting is `AllowedEmailDomains`, a comma-separated list such as `contoso.com, fabrikam.com`. The match is the whole domain, in any case. `contoso.com` does not allow `other.contoso.com`.
 
-The event is `OnAttributeCollectionStart`. It runs after the person has used the email address as the sign-up identity, and before the attribute page. The request includes that email. A blocked domain can still receive the first code. The extension stops account creation. People who already have an account do not go through this event again.
+An empty setting allows every domain, so this branch can deploy before the list exists. A later deploy that leaves the value empty keeps the list already on the site. Set it in `src/Portal/Web.config` for a local run. In GitHub, set the repository variable `ALLOWED_EMAIL_DOMAINS`. In Azure DevOps, set the plain variable `allowedEmailDomains`. Do not put the domains in the repo.
 
-Host a public HTTPS endpoint. The Microsoft article uses an Azure Function. The function reads `data.userSignUpInfo.identities`. It uses the entry whose `signInType` is `email`. The mailbox is `issuerAssignedId`. Compare the domain, in lower case, with the two domains you chose.
+Microsoft's article for wiring the call is still marked preview: [Create a custom authentication extension for attribute collection](https://learn.microsoft.com/en-us/entra/identity-platform/custom-extension-attribute-collection).
+
+The event is `OnAttributeCollectionStart`. It runs after the person has used the email address as the sign-up identity, and before the attribute page. The request includes that email on `data.userSignUpInfo.identities`, where `signInType` is `email` and `issuerAssignedId` is the mailbox. A blocked domain can still receive the first code. The endpoint stops account creation. People who already have an account do not go through this event again. The route does not check the caller.
 
 For an allowed domain, return:
 
@@ -66,7 +68,7 @@ Register and attach it:
 
 1. Go to **Entra ID > External Identities > Custom authentication extensions > Create a custom extension**.
 2. Choose the **AttributeCollectionStart** event.
-3. Set the target URL to the function URL.
+3. Set the target URL to `https://{site-host}/api/signup/domains`.
 4. Create the app registration the wizard offers, then **Create**.
 5. Open the extension and select **Grant permission**. Accept the consent for **Receive custom authentication extension HTTP requests**.
 6. Open the user flow, then **Custom authentication extensions**.

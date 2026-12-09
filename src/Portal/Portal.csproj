@@ -108,6 +108,7 @@
     <Compile Include="Auth\AccessTokens.cs" />
     <Compile Include="Auth\RefreshTokenStore.cs" />
     <Compile Include="Controllers\AccountController.cs" />
+    <Compile Include="Controllers\SignupController.cs" />
     <Compile Include="Models\UserRecord.cs" />
     <Compile Include="Models\UserStore.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />

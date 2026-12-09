@@ -25,6 +25,7 @@ variables:
   stackName: portal-foundation
   skuName: B1
   buildConfiguration: Release
+  allowedEmailDomains: ''
 
 stages:
   - stage: Build
@@ -89,6 +90,7 @@ stages:
               EXTERNAL_ID_CLIENT_SECRET: $(externalIdClientSecret)
               EXTERNAL_ID_AUTHORITY: $(externalIdAuthority)
               EXTERNAL_ID_USER_FLOW: $(externalIdUserFlow)
+              ALLOWED_EMAIL_DOMAINS: $(allowedEmailDomains)
             inputs:
               azureSubscription: ${{ parameters.azureServiceConnection }}
               scriptType: bash
@@ -141,6 +143,7 @@ stages:
                     EXTERNAL_ID_CLIENT_SECRET: $(externalIdClientSecret)
                     EXTERNAL_ID_AUTHORITY: $(externalIdAuthority)
                     EXTERNAL_ID_USER_FLOW: $(externalIdUserFlow)
+                    ALLOWED_EMAIL_DOMAINS: $(allowedEmailDomains)
                   inputs:
                     azureSubscription: ${{ parameters.azureServiceConnection }}
                     scriptType: bash

@@ -48,6 +48,9 @@ param externalIdAuthority string = ''
 @description('Entra External ID user flow name. Written only when the other External ID values are set.')
 param externalIdUserFlow string = ''
 
+@description('Comma-separated email domains allowed to sign up. Leave empty to keep the current site setting.')
+param allowedEmailDomains string = ''
+
 var googleSettings = empty(googleClientId) || empty(googleClientSecret) ? {} : {
   GoogleClientId: googleClientId
   GoogleClientSecret: googleClientSecret
@@ -61,6 +64,9 @@ var externalIdSettings = empty(externalIdClientId) || empty(externalIdClientSecr
   ExternalIdClientSecret: externalIdClientSecret
   ExternalIdAuthority: externalIdAuthority
   ExternalIdUserFlow: externalIdUserFlow
+}
+var domainSettings = empty(allowedEmailDomains) ? {} : {
+  AllowedEmailDomains: allowedEmailDomains
 }
 var resourceTags = {
   environment: environment
@@ -111,10 +117,10 @@ module site 'br/public:avm/res/web/site:0.24.1' = {
       {
         name: 'appsettings'
         retainCurrentAppSettings: true
-        properties: union(union(union({
+        properties: union(union(union(union({
           PublicBaseUrl: 'https://${appName}.azurewebsites.net'
           AllowedRedirectOrigins: 'https://${appName}.azurewebsites.net'
-        }, googleSettings), microsoftSettings), externalIdSettings)
+        }, googleSettings), microsoftSettings), externalIdSettings), domainSettings)
       }
     ]
   }
