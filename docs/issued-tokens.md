@@ -1,23 +1,25 @@
 # Issued tokens
 
-The API returns its own access token and refresh token in the URL fragment. The page stores both in `sessionStorage`. The page sends the access token as `Authorization: Bearer`. This is not a recommended design pattern.
+This branch removed portal-issued bearer tokens from the browser.
 
-The access token lasts 1 hour. The refresh token lasts 14 days. `POST /api/Account/Refresh` accepts the refresh token from script. The response is a new pair. Each refresh issues another refresh token.
+## Before
 
-## Script on the site
+The API returned its own access token and refresh token in the URL fragment. The page stored both in `sessionStorage`. The page sent the access token as `Authorization: Bearer`.
 
-Any script on this origin can read `sessionStorage`. That script can call the API as that person. A copied refresh token stays valid for up to 14 days after the tab closes. The script has to run while the person is signed in. Examples:
+## Now
 
-- a value the app renders
-- a compromised script dependency
-- a browser extension
+After Google or Microsoft sign-in completes on the server, the portal signs in an HttpOnly application cookie (`.Portal.App`). The redirect goes to `/#/home` with no tokens in the URL. The page calls the API with `credentials: "same-origin"` and does not attach bearer headers.
 
-The response has no `Content-Security-Policy` header.
+Server-side refresh records remain in `RefreshTokenStore` for logout revocation. They are not passed to script. `POST /api/Account/Refresh` is retired (HTTP 410).
 
-## Shared computer
+`POST /api/Account/Logout` requires the `X-Portal-Csrf` header. The token is returned from `GET /api/Account/UserInfo`.
 
-The script reads the tokens from the fragment. The script then changes the address to `/#/home`. The browser can keep the fragment in history. Logout clears `sessionStorage`. Logout also revokes the refresh tokens held in memory for that user. The history entry remains after logout. The next person on that computer can open history. That person can reuse a token that is still valid.
+`Content-Security-Policy` is set in `Web.config` for this origin.
 
-This API creates the token in the page. On the `external-id` branch, the Entra refresh token stays on the server. The middleware redeems the authorization code. The middleware then drops that Entra token.
+## Scaling
 
-A .NET Framework 4.8 change can stop putting the refresh token in the fragment. A second change on the same framework can stop this API from issuing tokens.
+Users and refresh sessions are still in memory. A restart clears them. Multiple instances without a shared session store still need affinity or an external store.
+
+## `external-id`
+
+When Entra External ID lands, complete sign-in the same way: establish the application cookie on the server after the IdP callback. Do not return portal tokens in the fragment.

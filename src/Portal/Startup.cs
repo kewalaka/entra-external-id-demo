@@ -6,16 +6,12 @@ using System.Threading.Tasks;
 using System.Web.Http;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
-using Microsoft.Owin.Security.OAuth;
 using Microsoft.Owin;
 using Microsoft.Owin.Security;
 using Microsoft.Owin.Security.Cookies;
-using Microsoft.Owin.Security.DataHandler;
-using Microsoft.Owin.Security.DataProtection;
 using Microsoft.Owin.Security.Google;
 using Microsoft.Owin.Security.OpenIdConnect;
 using Owin;
-using Portal.Auth;
 
 [assembly: OwinStartup(typeof(Portal.Startup))]
 
@@ -24,15 +20,13 @@ namespace Portal
     public sealed class Startup
     {
         public const string ExternalCookie = "ExternalCookie";
+        public const string ApplicationCookie = "ApplicationCookie";
         public const string MicrosoftProvider = "Microsoft";
+
+        public static readonly TimeSpan ApplicationSessionLifetime = TimeSpan.FromDays(14);
 
         public void Configuration(IAppBuilder app)
         {
-            // One protector shared by the issuer and the bearer middleware.
-            // Add an External ID OIDC middleware beside UseGoogle in ConfigureIdentityProviders.
-            AccessTokens.Format = new TicketDataFormat(
-                app.CreateDataProtector("Portal", "Access_Token", "v1"));
-
             app.SetDefaultSignInAsAuthenticationType(ExternalCookie);
             app.UseCookieAuthentication(new CookieAuthenticationOptions
             {
@@ -45,15 +39,20 @@ namespace Portal
 
             ConfigureIdentityProviders(app);
 
-            app.UseOAuthBearerAuthentication(new OAuthBearerAuthenticationOptions
+            app.UseCookieAuthentication(new CookieAuthenticationOptions
             {
-                AccessTokenFormat = AccessTokens.Format,
-                AuthenticationMode = AuthenticationMode.Active
+                AuthenticationType = ApplicationCookie,
+                AuthenticationMode = AuthenticationMode.Active,
+                CookieName = ".Portal.App",
+                CookieHttpOnly = true,
+                CookieSecure = CookieSecureOption.SameAsRequest,
+                ExpireTimeSpan = ApplicationSessionLifetime,
+                SlidingExpiration = true
             });
 
             var config = new HttpConfiguration();
             config.SuppressDefaultHostAuthentication();
-            config.Filters.Add(new HostAuthenticationFilter(OAuthDefaults.AuthenticationType));
+            config.Filters.Add(new HostAuthenticationFilter(ApplicationCookie));
             config.MapHttpAttributeRoutes();
             config.Filters.Add(new AuthorizeAttribute());
             app.UseWebApi(config);

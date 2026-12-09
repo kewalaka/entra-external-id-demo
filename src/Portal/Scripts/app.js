@@ -1,5 +1,4 @@
 (function () {
-  var storageKey = "portal.auth";
   var signin = document.getElementById("signin");
   var shell = document.getElementById("shell");
   var googleButton = document.getElementById("google");
@@ -7,42 +6,30 @@
   var signinError = document.getElementById("signin-error");
   var profile = document.getElementById("profile");
   var who = document.getElementById("who");
+  var csrfToken = null;
 
-  function auth() {
-    try {
-      return JSON.parse(sessionStorage.getItem(storageKey) || "null");
-    } catch (e) {
-      return null;
+  function api(path, options) {
+    var merged = { credentials: "same-origin" };
+    if (options) {
+      Object.keys(options).forEach(function (key) {
+        merged[key] = options[key];
+      });
     }
-  }
-
-  function saveAuth(value) {
-    if (value) sessionStorage.setItem(storageKey, JSON.stringify(value));
-    else sessionStorage.removeItem(storageKey);
-  }
-
-  function captureFragment() {
-    var raw = window.location.hash.replace(/^#/, "");
-    if (raw.indexOf("access_token=") === -1) return;
-    var query = raw.indexOf("?") >= 0 ? raw.slice(raw.indexOf("?") + 1) : raw;
-    var params = new URLSearchParams(query);
-    var token = params.get("access_token");
-    if (!token) return;
-    saveAuth({ token: token, refresh_token: params.get("refresh_token") });
-    history.replaceState(null, "", "/#/home");
+    return fetch(path, merged);
   }
 
   function signIn(provider) {
     var redirect = window.location.origin + "/";
     window.location.href = "/api/Account/Login?provider=" + encodeURIComponent(provider)
-      + "&response_type=token&client_id=self&redirect_uri=" + encodeURIComponent(redirect);
+      + "&response_type=session&client_id=self&redirect_uri=" + encodeURIComponent(redirect);
   }
 
   function showSignIn(message) {
+    csrfToken = null;
     shell.classList.add("hidden");
     signin.classList.remove("hidden");
     signinError.textContent = message || "";
-    fetch("/api/Account/Providers")
+    api("/api/Account/Providers")
       .then(function (response) { return response.json(); })
       .then(function (list) {
         var google = null;
@@ -81,6 +68,7 @@
     signin.classList.add("hidden");
     shell.classList.remove("hidden");
     who.textContent = user.Name || user.Email || user.UserId;
+    csrfToken = user.csrf || null;
     profile.innerHTML = "";
     ["Name", "Email", "Provider", "Subject", "UserId"].forEach(function (key) {
       var dt = document.createElement("dt");
@@ -92,47 +80,9 @@
     });
   }
 
-  function refresh() {
-    var current = auth();
-    if (!current || !current.refresh_token) return Promise.resolve(false);
-    return fetch("/api/Account/Refresh", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refresh_token: current.refresh_token })
-    }).then(function (response) {
-      if (!response.ok) {
-        saveAuth(null);
-        return false;
-      }
-      return response.json().then(function (body) {
-        saveAuth({ token: body.access_token, refresh_token: body.refresh_token });
-        return true;
-      });
-    });
-  }
-
-  function api(path, attempt) {
-    var current = auth();
-    return fetch(path, {
-      headers: { Authorization: "Bearer " + (current ? current.token : "") }
-    }).then(function (response) {
-      if (response.status === 401 && attempt !== 1) {
-        return refresh().then(function (ok) {
-          return ok ? api(path, 1) : response;
-        });
-      }
-      return response;
-    });
-  }
-
   function showHome() {
-    if (!auth()) {
-      showSignIn();
-      return;
-    }
     api("/api/Account/UserInfo").then(function (response) {
       if (!response.ok) {
-        saveAuth(null);
         showSignIn("Sign in again.");
         return;
       }
@@ -141,19 +91,16 @@
   }
 
   document.getElementById("signout").addEventListener("click", function () {
-    var current = auth();
-    fetch("/api/Account/Logout", {
-      method: "POST",
-      headers: { Authorization: "Bearer " + (current ? current.token : "") }
-    }).finally(function () {
-      saveAuth(null);
+    var headers = { "Content-Type": "application/json" };
+    if (csrfToken) headers["X-Portal-Csrf"] = csrfToken;
+    api("/api/Account/Logout", { method: "POST", headers: headers }).finally(function () {
+      csrfToken = null;
       location.hash = "#/signin";
       showSignIn();
     });
   });
 
   window.addEventListener("hashchange", route);
-  captureFragment();
   route();
 
   function route() {

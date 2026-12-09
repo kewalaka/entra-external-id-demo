@@ -49,7 +49,7 @@ namespace Portal.Controllers
                 return BadRequest("Unknown provider.");
             }
 
-            if (!string.Equals(response_type, "token", StringComparison.Ordinal)
+            if (!string.Equals(response_type, "session", StringComparison.Ordinal)
                 || !string.Equals(client_id, "self", StringComparison.Ordinal))
             {
                 return BadRequest("Unsupported client.");
@@ -87,26 +87,23 @@ namespace Portal.Controllers
             var name = FirstValue(identity, ClaimTypes.Name, "name") ?? providerKey;
             var email = FirstValue(identity, ClaimTypes.Email, "email");
             var user = UserStore.FindOrCreate(known.Name, providerKey, name, email);
-            var accessToken = AccessTokens.Protect(new AccessTokens.UserTicket
-            {
-                UserId = user.UserId,
-                Name = user.Name,
-                Email = user.Email,
-                Provider = user.Provider,
-                ProviderKey = user.ProviderKey
-            });
-            var refresh = RefreshTokenStore.Issue(user.UserId, TimeSpan.FromDays(14));
 
-            Request.GetOwinContext().Authentication.SignOut(Startup.ExternalCookie);
+            var auth = Request.GetOwinContext().Authentication;
+            RefreshTokenStore.Issue(user.UserId, Startup.ApplicationSessionLifetime);
+            var application = new ClaimsIdentity(Startup.ApplicationCookie);
+            application.AddClaim(new Claim(ClaimTypes.NameIdentifier, user.UserId));
+            auth.SignIn(
+                new AuthenticationProperties
+                {
+                    IsPersistent = true,
+                    ExpiresUtc = DateTimeOffset.UtcNow.Add(Startup.ApplicationSessionLifetime)
+                },
+                application);
+            auth.SignOut(Startup.ExternalCookie);
 
-            var location = redirect_uri
-                + "#access_token=" + Uri.EscapeDataString(accessToken)
-                + "&refresh_token=" + Uri.EscapeDataString(refresh.Token)
-                + "&token_type=bearer"
-                + "&expires_in=" + (int)AccessTokens.Lifetime.TotalSeconds;
-
+            var home = BuildHomeRedirect(redirect_uri);
             var response = Request.CreateResponse(HttpStatusCode.Redirect);
-            response.Headers.Location = new Uri(location);
+            response.Headers.Location = home;
             response.Headers.CacheControl = new System.Net.Http.Headers.CacheControlHeaderValue
             {
                 NoStore = true
@@ -117,34 +114,11 @@ namespace Portal.Controllers
         [HttpPost]
         [AllowAnonymous]
         [Route("Refresh")]
-        public IHttpActionResult Refresh(RefreshRequest body)
+        public IHttpActionResult Refresh()
         {
-            var current = RefreshTokenStore.Take(body?.refresh_token);
-            if (current == null)
+            return Content(HttpStatusCode.Gone, new
             {
-                return Content(HttpStatusCode.Unauthorized, new { Message = "Refresh token is not valid." });
-            }
-
-            var user = UserStore.FindById(current.UserId);
-            if (user == null)
-            {
-                return Content(HttpStatusCode.Unauthorized, new { Message = "User no longer exists." });
-            }
-
-            var next = RefreshTokenStore.Issue(user.UserId, TimeSpan.FromDays(14));
-            return Ok(new
-            {
-                access_token = AccessTokens.Protect(new AccessTokens.UserTicket
-                {
-                    UserId = user.UserId,
-                    Name = user.Name,
-                    Email = user.Email,
-                    Provider = user.Provider,
-                    ProviderKey = user.ProviderKey
-                }),
-                refresh_token = next.Token,
-                token_type = "bearer",
-                expires_in = (int)AccessTokens.Lifetime.TotalSeconds
+                Message = "Session cookies replaced token refresh. Sign in again."
             });
         }
 
@@ -153,11 +127,21 @@ namespace Portal.Controllers
         public IHttpActionResult Logout()
         {
             var userId = CurrentUserId();
+            var header = Request.Headers.Contains("X-Portal-Csrf")
+                ? Request.Headers.GetValues("X-Portal-Csrf").FirstOrDefault()
+                : null;
+            if (!CsrfTokens.Validate(userId, header))
+            {
+                return Content(HttpStatusCode.Forbidden, new { Message = "CSRF validation failed." });
+            }
+
             if (!string.IsNullOrEmpty(userId))
             {
                 RefreshTokenStore.RevokeUser(userId);
+                CsrfTokens.Clear(userId);
             }
 
+            Request.GetOwinContext().Authentication.SignOut(Startup.ApplicationCookie);
             return Ok(new { Message = (string)null });
         }
 
@@ -177,13 +161,9 @@ namespace Portal.Controllers
                 user.Name,
                 user.Email,
                 user.Provider,
-                Subject = user.ProviderKey
+                Subject = user.ProviderKey,
+                csrf = CsrfTokens.Issue(user.UserId)
             });
-        }
-
-        public sealed class RefreshRequest
-        {
-            public string refresh_token { get; set; }
         }
 
         private string CurrentUserId()
@@ -234,6 +214,17 @@ namespace Portal.Controllers
             }
 
             return null;
+        }
+
+        private static Uri BuildHomeRedirect(string redirectUri)
+        {
+            if (!Uri.TryCreate(redirectUri, UriKind.Absolute, out var uri))
+            {
+                throw new InvalidOperationException("Redirect URI is not absolute.");
+            }
+
+            var builder = new UriBuilder(uri) { Fragment = "/home" };
+            return builder.Uri;
         }
 
         private sealed class ProviderChoice
