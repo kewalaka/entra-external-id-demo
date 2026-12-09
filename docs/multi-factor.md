@@ -23,12 +23,10 @@ There is no **New users** choice. **All users** covers a sign-up while that acco
 
 To limit MFA to a chosen set, create a security group, include that group in the method and in the Conditional Access policy, and add each person before the sign-in you want to test.
 
-Microsoft's dynamic group article applies to workforce tenants. An external tenant does not offer dynamic membership. The dynamic membership blade can return 401 with the detail **No access**. Use an ordinary security group and add members by hand.
-
 ## Domains
 
 Conditional Access has no email domain condition. The domain allow list decides who may create an account. It does not choose who must use an authenticator. That list is in [allowed-domains.md](allowed-domains.md).
 
-A workforce tenant can build a dynamic group from the mail attribute, for example `user.mail -endsWith "@contoso.com"`. The Conditional Access policy can target that group. An external tenant cannot. A local customer's user principal name uses the tenant domain. A rule on that name does not see the mailbox domain. Membership is calculated after the account exists. The sign-up that creates the account is not in the group yet.
+One plausible-sounding option is to use a dynamic group based on the `user.mail` attribute, however an external tenant does not support dynamic membership (As of December 2026, the dynamic membership blade returns 401 with the detail **No access**).
 
 The sign-up extension can block a domain. It cannot assign a group or turn MFA on.
