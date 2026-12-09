@@ -106,6 +106,11 @@ namespace Portal
                         notification.ProtocolMessage.RedirectUri = PublicBase(notification.Request) + "/signin-microsoft";
                         return Task.CompletedTask;
                     },
+                    AuthorizationCodeReceived = notification =>
+                    {
+                        notification.TokenEndpointRequest.RedirectUri = PublicBase(notification.Request) + "/signin-microsoft";
+                        return Task.CompletedTask;
+                    },
                     SecurityTokenValidated = notification =>
                     {
                         var source = notification.AuthenticationTicket.Identity;
